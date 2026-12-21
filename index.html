@@ -1,97 +1,158 @@
 <!doctype html>
 <html lang="zh-CN">
-<meta charset="utf-8">
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>OpenCostCheck · 清单金额核对</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>OpenCostCheck · 工程清单核对</title>
 <style>
-body{background:#eff4f3;color:#173839;font:16px/1.65 system-ui;margin:6vh auto;padding:0 5%;max-width:860px}
-main{background:white;border-radius:18px;padding:5%;box-shadow:0 8px 36px #1537340a}
-header{font-weight:700;color:#007366;letter-spacing:1px;margin-bottom:20px}
-h1{font-size:clamp(24px,5vw,34px);margin:0}
-p,small{color:#496664}
-textarea{box-sizing:border-box;width:100%;border:1px solid #aac4bf;border-radius:10px;padding:14px;font:16px/1.9 monospace;background:#f9fcfb;tab-size:12}
-button{background:#006f62;color:white;border:0;border-radius:9px;padding:12px 17px;font:inherit;cursor:pointer;margin:10px 3px 10px 0}
-button+button{background:#e6f2ef;color:#006f62}
-section{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;font-variant-numeric:tabular-nums}
-td,th{padding:10px;text-align:right;border-bottom:1px solid #dfebe8}td:first-child,th:first-child{text-align:left}
-.warn{color:#ac4217;background:#fff6ef}h2{font-size:18px}
+*{box-sizing:border-box}body{margin:0;background:#f2f5f7;color:#172d40;font:15px/1.6 system-ui,sans-serif}
+main,header{max-width:1120px;margin:auto;padding:0 4%}nav{background:#102c3b;color:white}
+header,.bar{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+header{min-height:68px;letter-spacing:.3px}header b{font-size:19px}
+.logo{display:grid;place-items:center;width:31px;height:31px;border-radius:9px;background:#7fe0bd;color:#123b39;font:bold 23px system-ui}
+.push{margin-left:auto}header small{color:#a5c5cc}h1{font-size:clamp(26px,4vw,36px);margin:30px 0 0;letter-spacing:-.6px}
+p{color:#506879;margin:6px 0 18px}section{background:white;margin:18px 0;padding:clamp(14px,3vw,26px);border:1px solid #dce5e9;border-radius:16px;box-shadow:0 5px 14px #18374305}
+button,input,select{font:inherit}button,select{border:1px solid #ccdade;border-radius:9px;color:#224450;background:white;padding:8px 14px;cursor:pointer;font-weight:550}
+button:hover{background:#edf8f6}button.primary{background:#076c61;color:white;border-color:#076c61}button.primary:hover{background:#005248}
+#lang{background:transparent;color:white;border-color:#52717b;font-size:13px;padding:5px 12px}
+textarea{width:100%;border:1px solid #ccdade;padding:14px;font:15px/1.85 ui-monospace,monospace;tab-size:13;background:#f9fbfc;border-radius:10px;margin:13px 0 5px;white-space:pre;color:inherit;resize:vertical}
+:focus-visible{outline:3px solid #58bba7;outline-offset:2px}
+small,footer,label{font-size:13px;color:#526879}#msg{color:#99510e;font-weight:600}#summary{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+article{padding:14px;background:#edf6f4;border-radius:10px;overflow-wrap:anywhere}
+article b{display:block;font-size:clamp(18px,2.75vw,26px);font-variant-numeric:tabular-nums;color:#0a6258}article:nth-child(2){background:#fff5e7}article:nth-child(2) b{color:#924914}
+.scroll{overflow:auto;max-height:480px;margin:16px 0}table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td,th{padding:11px 12px;border-bottom:1px solid #e7edef}td:nth-child(2),th:nth-child(2),td:last-child,th:last-child{text-align:left}
+th{position:sticky;top:0;background:#eaf0f3;font-size:13px}td:last-child{color:#126958}td.warn{color:#9b4606;background:#fff7eb}a{color:#006c66}footer{margin:22px 0 45px}details{margin-top:12px;color:#53687b}summary{cursor:pointer}#file{display:none}
+@media(max-width:690px){#summary{grid-template-columns:1fr 1fr}button,select{padding:8px 10px;font-size:14px}header small{display:none}.bar{gap:7px}article{padding:10px}}
 </style>
-<header>▦　OpenCostCheck</header>
+<nav><header><span class="logo">✓</span><b>OpenCostCheck</b><small>v1.0.0</small><button class="push" id="lang">English</button></header></nav>
 <main>
-<h1>清单金额核对</h1>
-<p id="hint">从 Excel 复制四列数据，按「项目名称、工程量、单价、合价」排列，不含表头。金额单位为元。</p>
-<textarea id="data" rows="6" aria-label="工程清单" aria-describedby="hint" placeholder="粘贴表格，或点击下方载入示例"></textarea>
-<button id="run">核对金额</button>
-<button id="demo">载入示例</button>
-<button id="clear">清空</button>
-<section id="out" aria-live="polite"></section>
-<small>数据仅在本页计算。每行乘积四舍五入到分，差额为填报合价减去计算合价。</small>
+<h1 data-t="title"></h1><p data-t="desc"></p>
+<section>
+<div class="bar"><button id="upload" data-t="upload"></button><input id="file" type="file" accept=".xlsx"><button id="sample" data-t="sample"></button><button id="template" data-t="template"></button><button class="push" id="clear" data-t="clear"></button></div>
+<textarea id="data" rows="6" spellcheck="false"></textarea>
+<small data-t="hint"></small>
+<p id="msg" role="status"></p>
+<div class="bar"><button class="primary" id="run" data-t="run"></button><label class="push"><span data-t="threshold"></span> <select id="pct"><option>10%</option><option selected>20%</option><option>30%</option><option>50%</option></select></label></div>
+<details><summary data-t="rules"></summary><p data-t="help"></p></details>
+</section>
+<section id="results" hidden>
+<div id="summary" aria-live="polite"></div>
+<div class="bar"><label><input type="checkbox" id="only"> <span data-t="only"></span></label><button id="export" class="primary push" data-t="export"></button></div>
+<div class="scroll"><table id="table"></table></div>
+<small data-t="note"></small>
+</section>
+<footer>MIT · <a href="https://github.com/lihongwen677/OpenCostCheck">GitHub</a>　<a href="https://github.com/lihongwen677/OpenCostCheck/issues" data-t="feedback"></a></footer>
 </main>
+<script src="audit.js"></script>
+<script src="workbook.js"></script>
 <script>
-const input = document.querySelector('#data');
-const output = document.querySelector('#out');
-function decimal(value) {
-  const s = value.trim();
-  if (!/^[+-]?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(s) || s.length > 40)
-    throw Error('数字格式错误');
-  const [whole, fraction = ''] = s.replaceAll(',', '').split('.');
-  return [BigInt(whole + fraction), 10n ** BigInt(fraction.length)];
+const $=id=>document.getElementById(id);
+const words={
+ title:['工程清单核对','Cost estimate review'],
+ desc:['复算合价，找出疑似重复项和单价偏差。清单仅在本机处理。','Check amounts, possible duplicates and unusual rates. Data stays in this browser.'],
+ upload:['导入 Excel','Import Excel'],sample:['试用示例','Try example'],template:['下载模板','Get template'],clear:['清空','Clear'],
+ hint:['粘贴 Excel 四列，或在名称后加一列单位。导入 .xlsx 仅读第一张表，最多 5 MB、10,000 条。','Paste four columns from Excel or insert Unit after Item. First .xlsx sheet only, up to 5 MB and 10,000 items.'],
+ placeholder:['项目名称　　工程量　　单价　　合价','Item        Quantity      Unit price      Amount'],
+ run:['开始核对','Run checks'],threshold:['单价偏差阈值','Rate threshold'],rules:['核对规则与限制','Rules and limits'],
+ help:['按名称和单位分组。至少有 3 个正单价时，与组内中位数比较，超过阈值才提示。名称、单位、工程量、单价及合价均相同的后续行标记为疑似重复。请先去除小计行，并将公式粘贴为值，导入只读缓存值。','Rates are compared to the median of at least three positive rates for the same item and unit. Later identical rows are flagged. Remove subtotals and paste formulas as values. Only cached values are read.'],
+ only:['只看待复核项','Flagged only'],export:['导出全部结果 .xlsx','Export all .xlsx'],
+ note:['差额 = 填报合价 − 复算合价，按行四舍五入到分。无效行不计入差额。重复和单价提示须结合规格、部位及合同复核。','Difference = entered minus calculated, rounded per line to cents. Invalid rows are excluded from totals. Check scope, location and specifications before any adjustment.'],
+ feedback:['反馈问题（仅用模拟数据）','Report an issue with synthetic data only'],
+ heading:['行号|项目名称|单位|工程量|单价|填报合价|复算合价|差额|中位价|阈值|核对结果','Row|Item|Unit|Quantity|Unit price|Entered|Calculated|Difference|Median|Threshold|Result'],
+ labels:['清单行数|待复核行数|净差额|差额绝对值合计','Rows|Flagged rows|Net difference|Absolute differences'],
+ math:['合价不符','Amount mismatch'],shape:['检查名称或列数','Check item or columns'],number:['数字无效','Invalid number'],dup:['疑似重复，见行 ','Possible repeat of row '],rate:['单价偏差','Rate deviation'],ok:['通过','OK'],
+ empty:['请粘贴清单或试用示例。','Paste rows or try the example.'],limit:['超过文件大小或行数限制。','Size or row limit exceeded.'],
+ formula:['公式缺少缓存值，请在 Excel 中复制并粘贴为值。','Uncached formula. Paste values from Excel.'],columns:['请按模板保留 A 到 D 或 E 列。','Keep only columns A through D or E, as in the template.'],
+ error:['无法读取。请使用未加密的 .xlsx 模板或直接粘贴。','Cannot read workbook. Use an unencrypted .xlsx template or paste cells.'],
+ none:['没有待复核项','No flagged rows'],loading:['正在读取…','Reading…']
+};
+let english=false, result=null, seq=0, error='';
+const tr=k=>words[k][+english];
+const headings=()=>tr('heading').split('|');
+const example=()=>[
+  [...headings().slice(1,5),english?'Amount':'合价'],
+  ...[[10,20,200],[12,21,252],[8,35,280],[10,20,200]].map(v=>[english?'Wall paint':'墙面涂刷','m²',...v]),
+  [english?'Door lock':'更换门锁',english?'pc':'把',3,120,380],
+  [english?'Drain pipe':'排水管','m',4.5,32,144]
+];
+function save(rows,name){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(workbook(rows));a.download='OpenCostCheck-'+name+'.xlsx';
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 }
-function cents(n, d) {
-  return (n * 100n + (n < 0n ? -1n : 1n) * (d / 2n)) / d;
+function status(key=''){
+  error=key;$('msg').textContent=key?tr(key):'';
 }
-function money(n) {
-  const a = n < 0n ? -n : n;
-  return (n < 0n ? '-' : '') + a / 100n + '.' + String(a % 100n).padStart(2,'0');
+function reset(){
+  seq++;result=null;$('results').hidden=true;$('table').replaceChildren();status();
 }
-function check() {
-  output.replaceChildren();
-  const table = document.createElement('table');
-  function row(values, warn = false, tag = 'td') {
-    const tr = table.insertRow();
-    if (warn) tr.className = 'warn';
-    for (const value of values) {
-      const cell = document.createElement(tag);
-      cell.textContent = value;
-      tr.append(cell);
+function verdict(r){
+  return r.flags.map(k=>tr(k)+(k==='dup'?r.first:'')).join(' / ')||tr('ok');
+}
+function values(r){
+  return [r.line,r.name,r.unit,r.q,r.p,r.a,r.expected,r.diff,r.median,$('pct').value,verdict(r)];
+}
+function render(){
+  if(!result)return;
+  const {rows,net,absolute}=result, flagged=rows.filter(r=>r.flags.length);
+  $('results').hidden=false;$('summary').replaceChildren();
+  const labels=tr('labels').split('|');
+  [rows.length,flagged.length,net,absolute].forEach((v,i)=>{
+    const a=document.createElement('article'), b=document.createElement('b');
+    a.textContent=labels[i];b.textContent=v;a.append(b);$('summary').append(a);
+  });
+  const table=$('table');table.replaceChildren();
+  const show=$('only').checked?flagged:rows;
+  function add(items,tag,warn){
+    const row=table.insertRow();
+    for(const j of [0,1,2,3,4,5,6,7,8,10]){
+      const c=document.createElement(tag); c.textContent=items[j]??'—';
+      if(warn&&j===10)c.className='warn'; row.append(c);
     }
   }
-  row(['行号 · 项目','填报','计算','差额','状态'],false,'th');
-  let count = 0, bad = 0, invalid = 0, total = 0n;
-  input.value.split('\n').forEach((line,i) => {
-    if (!line.trim()) return;
-    count++;
-    const fields = line.split('\t');
-    const label = (i+1) + ' · ' + fields[0].trim();
-    try {
-      if (fields.length !== 4 || !fields[0].trim()) throw Error('请核对名称和列数');
-      const [[q,u],[p,v],[a,w]] = fields.slice(1).map(decimal);
-      const expected = cents(q*p,u*v);
-      const reported = cents(a,w);
-      const delta = reported - expected;
-      total += delta;
-      if (delta) bad++;
-      row([label,money(reported),money(expected),money(delta),delta?'需复核':'一致'],!!delta);
-    } catch (e) {
-      invalid++;
-      row([label,'—','—','—',e.message],true);
-    }
-  });
-  const title = document.createElement('h2');
-  title.textContent = count ? '差异 '+bad+' 行 · 无效 '+invalid+' 行 · 有效行净差额 '+money(total)+' 元' : '请先粘贴清单';
-  output.append(title);
-  if (count) output.append(table);
+  add(headings(),'th');
+  for(const r of show)add(values(r),'td',r.flags.length);
+  if(!show.length)table.insertRow().insertCell().textContent=tr('none');
 }
-input.oninput = () => output.replaceChildren();
-document.querySelector('#run').onclick = check;
-document.querySelector('#demo').onclick = () => {
-  input.value = '墙面涂刷\t12.5\t20\t250\n地砖铺贴\t8\t95\t780\n门锁更换\t2\t120\t240';
-  check();
+function localize(){
+  document.documentElement.lang=english?'en':'zh-CN';$('lang').textContent=english?'中文':'English';
+  document.title=tr('title')+' · OpenCostCheck';
+  document.querySelectorAll('[data-t]').forEach(el=>el.textContent=tr(el.dataset.t));
+  $('data').placeholder=tr('placeholder');$('data').setAttribute('aria-label',tr('placeholder'));
+  status(error);render();
+}
+function run(){
+  reset();
+  try{
+    const data=audit($('data').value,parseInt($('pct').value));
+    if(!data.rows.length)return status('empty');
+    result=data;render();
+  }catch{status('limit')}
+}
+$('lang').onclick=()=>{english=!english;localize()};
+$('data').oninput=reset;$('run').onclick=run;
+$('clear').onclick=()=>{reset();$('data').value='';$('only').checked=false};
+$('pct').onchange=()=>{if(result)run()};
+$('only').onchange=render;
+$('sample').onclick=()=>{$('data').value=example().map(a=>a.join('\t')).join('\n');run()};
+$('template').onclick=()=>save(example(),'example');
+$('export').onclick=()=>save([headings(),...result.rows.map(r=>values(r).map((v,i)=>{
+  if(i<3||i>7||v==null||r.expected==null)return v;
+  const s=String(v).replaceAll(',','');
+  return s.replace(/\D/g,'').length>15?s:Number(s);
+}))],'report');
+$('upload').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+  const file=e.target.files[0];if(!file)return;
+  e.target.value='';reset();const token=seq;
+  if(file.size>5*1024*1024)return status('limit');
+  status('loading');
+  try{
+    const text=await readBook(await file.arrayBuffer());
+    if(token===seq){$('data').value=text;run()}
+  }catch(ex){if(token===seq)status(['limit','columns','formula','empty'].includes(ex.message)?ex.message:'error')}
 };
-document.querySelector('#clear').onclick = () => {
-  input.value = '';
-  output.replaceChildren();
-  input.focus();
-};
+localize();
 </script>
 </html>
